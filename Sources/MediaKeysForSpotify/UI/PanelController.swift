@@ -9,10 +9,10 @@ final class PanelController {
     private let model: AppModel
     private let panel = FloatingPanel()
     private let viewport = PanelViewport()
-    private let content: SizeReportingHostingView<PanelView>
+    private let content: NSHostingView<MeasuredPanel<PanelView>>
     private var anchor: NSRect = .zero
     private var screen: NSScreen?
-    /// The status item the panel hangs from; nil when it was shown without one.
+    /// Retry the item after a display change, even if setup began in the top corner.
     private weak var button: NSStatusBarButton?
     private var monitors: [Any] = []
     private var observers: [(NotificationCenter, any NSObjectProtocol)] = []
@@ -23,7 +23,7 @@ final class PanelController {
 
     init(model: AppModel) {
         self.model = model
-        content = SizeReportingHostingView(rootView: PanelView(model: model))
+        content = NSHostingView(rootView: MeasuredPanel(content: PanelView(model: model)))
         content.sizingOptions = [.intrinsicContentSize]
 
         let glass = NSGlassEffectView()
@@ -32,7 +32,7 @@ final class PanelController {
         glass.contentView = viewport
         panel.contentView = RoundedClipView(content: glass, cornerRadius: Self.cornerRadius)
 
-        content.onSizeChange = { [weak self] in self?.fit() }
+        content.rootView.onResize = { [weak self] in self?.fit() }
         panel.onCancel = { [weak self] in self?.close() }
     }
 
@@ -52,16 +52,18 @@ final class PanelController {
 
     /// `takingFocus` is false when nobody clicked to open the panel (at launch): it must
     /// not take the keyboard from whatever the person is typing in. A click inside it does.
-    func show(below button: NSStatusBarButton, takingFocus: Bool = true) {
-        guard let window = button.window, let screen = window.screen else { return }
+    func show(below button: NSStatusBarButton?, takingFocus: Bool = true) {
+        if isVisible {
+            if takingFocus {
+                panel.orderFrontRegardless()
+                panel.makeKey()
+            }
+            return
+        }
+        guard let position = PanelAnchor.menuBar(button) ?? PanelAnchor.topRight() else { return }
         self.button = button
-        show(anchoredAt: window.convertToScreen(button.convert(button.bounds, to: nil)), on: screen, takingFocus: takingFocus)
-    }
-
-    /// Shows the panel under `anchor`, a rectangle in screen coordinates.
-    func show(anchoredAt anchor: NSRect, on screen: NSScreen, takingFocus: Bool = true) {
-        self.anchor = anchor
-        self.screen = screen
+        anchor = position.rect
+        screen = position.screen
         model.isPanelVisible = true
         Task { await model.refresh() }
         fit()
@@ -114,9 +116,9 @@ final class PanelController {
         // The status item's window moves after this notification arrives.
         DispatchQueue.main.async { [weak self] in
             guard let self, panel.isVisible else { return }
-            guard let button, let window = button.window, let screen = window.screen else { return close() }
-            anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
-            self.screen = screen
+            guard let position = PanelAnchor.menuBar(button) ?? PanelAnchor.topRight() else { return close() }
+            anchor = position.rect
+            screen = position.screen
             fit()
         }
     }
@@ -234,15 +236,4 @@ private final class RoundedClipView: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-}
-
-/// Reports SwiftUI content-size changes so the panel can refit while open.
-private final class SizeReportingHostingView<Content: View>: NSHostingView<Content> {
-    var onSizeChange: (() -> Void)?
-
-    override func invalidateIntrinsicContentSize() {
-        super.invalidateIntrinsicContentSize()
-        // Refit after the current layout pass, not in the middle of it.
-        Task { [weak self] in self?.onSizeChange?() }
-    }
 }

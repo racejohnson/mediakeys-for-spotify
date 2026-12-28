@@ -19,6 +19,7 @@ final class StatusItemController: NSObject {
             // On mouse down, like the system's own menu bar items, so the toggle
             // and the panel's outside-click monitor see the same moment.
             button.sendAction(on: [.leftMouseDown, .rightMouseDown])
+            button.setAccessibilityHelp("Show the panel to change where the media keys go.")
             panel.onVisibilityChange = { [weak button] isVisible in
                 button?.highlight(isVisible)
             }
@@ -26,32 +27,23 @@ final class StatusItemController: NSObject {
         render()
     }
 
-    /// Opens the panel without a click: at first launch (`takingFocus: false`, so it does not
-    /// take the keyboard from another app) and when the app is opened again.
-    /// Just after launch macOS has not yet put the item in the menu bar, and a panel
-    /// opened then would hang from the wrong place, so this waits (up to two seconds) until it has.
-    /// If the item never gets a place (no room beside the notch, or hidden in System Settings),
-    /// the panel opens at the top right of the main screen instead of not at all.
+    /// Wait for the menu bar only on first launch. A deliberate reopen
+    /// should be immediate even if the icon is hidden.
     func showPanel(takingFocus: Bool) {
-        Task {
-            for _ in 0..<20 where !isInMenuBar {
+        if takingFocus {
+            panel.show(below: statusItem.button)
+            return
+        }
+        Task { [weak self] in
+            guard let self else { return }
+            for _ in 0..<20 where PanelAnchor.menuBar(statusItem.button) == nil {
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            guard !panel.isVisible else { return }
-            if isInMenuBar, let button = statusItem.button {
-                panel.show(below: button, takingFocus: takingFocus)
-            } else if let screen = NSScreen.main ?? NSScreen.screens.first {
+            if PanelAnchor.menuBar(statusItem.button) == nil {
                 Logger.app.notice("The status item is not in the menu bar; showing the panel at the top right")
-                let visible = screen.visibleFrame
-                panel.show(anchoredAt: NSRect(x: visible.maxX, y: visible.maxY, width: 0, height: 0), on: screen, takingFocus: takingFocus)
             }
+            panel.show(below: statusItem.button, takingFocus: false)
         }
-    }
-
-    /// Whether the item's window sits in the menu bar, above the screen's usable area.
-    private var isInMenuBar: Bool {
-        guard let window = statusItem.button?.window, let screen = window.screen else { return false }
-        return window.frame.width > 0 && window.frame.maxY >= screen.visibleFrame.maxY
     }
 
     /// Draws the current state, then redraws whenever anything it read changes.

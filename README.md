@@ -51,7 +51,7 @@ The panel stays open while you do this. Once both are allowed, the two rows say 
 
 ## Use it
 
-MediaKeys has no Dock icon; it lives in your menu bar as ♫. Click it to open the panel, and click it again to close it.
+MediaKeys has no Dock icon; it lives in your menu bar as ♫. Click it to open the panel, and click it again to close it. If the icon is hidden, open the running app again from Spotlight or Finder. The panel opens at the top right of the screen.
 
 - **Media keys go to**: the checked row has the keys. Click **Spotify** to send them there, or **The app that played last** to give them back to macOS for a while.
 - **Spotify's second line** says whether it's open. If Spotify has the keys and is closed, pressing Play opens it. If Spotify isn't installed or setup isn't finished, the row is dimmed, says why and can't be chosen; a checkmark appears only when a route is in use.
