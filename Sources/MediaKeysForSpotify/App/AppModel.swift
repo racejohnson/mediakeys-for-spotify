@@ -74,6 +74,15 @@ final class AppModel {
         return isTapRunning && automation == .granted ? .active : .needsSetup
     }
 
+    /// A paused route cannot open Spotify on the next key press.
+    var spotifyDetail: String {
+        if !isSpotifyInstalled { return "Not installed" }
+        if needsPermission { return "Finish setup to use Spotify" }
+        if isEnabled, !isTapRunning { return "Can’t catch the keys. Trying again…" }
+        if isSpotifyRunning { return "Running" }
+        return isEnabled ? "Opens when you press Play" : "Closed"
+    }
+
     private enum Keys {
         static let isEnabled = "isEnabled"
         /// Last answer macOS gave, kept because it cannot answer while Spotify is closed.
@@ -237,7 +246,7 @@ final class AppModel {
             pollTask = Task { [weak self] in
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(1))
-                    guard let self else { return }
+                    guard !Task.isCancelled, let self else { return }
                     await refresh()
                 }
             }

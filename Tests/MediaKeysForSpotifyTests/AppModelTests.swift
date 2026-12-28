@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import MediaKeysForSpotify
 
@@ -99,6 +100,46 @@ private final class Harness {
 }
 
 struct AppModelTests {
+    @Test func routeDescriptionTracksWhetherPlayCanOpenSpotify() async {
+        let harness = Harness()
+        let model = harness.makeModel()
+        #expect(model.spotifyDetail == "Finish setup to use Spotify")
+        harness.grantAll()
+        await model.refresh()
+        #expect(model.spotifyDetail == "Opens when you press Play")
+        model.isEnabled = false
+        #expect(model.spotifyDetail == "Closed")
+        harness.spotify.isRunning = true
+        await model.refresh()
+        #expect(model.spotifyDetail == "Running")
+        harness.spotify.isInstalled = false
+        await model.refresh()
+        #expect(model.spotifyDetail == "Not installed")
+    }
+
+    @Test func setupAndRecoveryFitTheSameWidthAsTheActivePanel() async {
+        let harness = Harness()
+        let model = harness.makeModel()
+        func size() -> CGSize {
+            let content = PanelView(model: model).environment(\.drawsSwitchesForPictures, true)
+            return NSHostingView(rootView: content).fittingSize
+        }
+
+        let initial = size()
+        model.requestAccessibility()
+        harness.spotify.launchSucceeds = false
+        await model.requestAutomation()
+        let recovery = size()
+        #expect(model.automationRequestFailed)
+        #expect(recovery.height > initial.height)
+
+        harness.grantAll()
+        await model.refresh()
+        let ready = size()
+        #expect(initial.height > ready.height)
+        #expect([initial, recovery, ready].allSatisfy { $0.width == PanelMetrics.width })
+    }
+
     @Test func enabledByDefaultAndPersisted() {
         let harness = Harness()
         let model = harness.makeModel()

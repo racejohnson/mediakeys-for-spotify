@@ -10,7 +10,7 @@ struct PanelView: View {
     @State private var setupLingers = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 1) {
             if model.needsPermission || setupLingers {
                 Group {
                     SetupSection(model: model)
@@ -24,15 +24,18 @@ struct PanelView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 2)
             Rule()
-            Footer()
+            PanelFooter(appName: "MediaKeys for Spotify") {
+                let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+                Text(version.map { "MediaKeys \($0)" } ?? "MediaKeys")
+            }
         }
-        .padding(10)
-        .frame(width: 312)
+        .padding(PanelMetrics.inset)
+        .frame(width: PanelMetrics.width)
         // The panel takes key focus without activating the app; without this its
         // controls would draw in the inactive (grey) style.
         .environment(\.controlActiveState, .key)
         .onChange(of: model.needsPermission) { _, needsPermission in
-            setupLingers = !needsPermission && model.isPanelVisible
+            setupLingers = !needsPermission && model.isPanelVisible && model.isSpotifyInstalled
         }
         .onChange(of: model.isPanelVisible) { _, isVisible in
             if !isVisible { setupLingers = false }
@@ -49,7 +52,7 @@ struct PanelView: View {
 // MARK: Motion
 
 enum Motion {
-    /// The panel's one animation, or none when the person has asked macOS to reduce motion.
+    /// Keep route changes and the end of setup still with Reduce Motion.
     static var glide: Animation? {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .snappy(duration: 0.2)
     }
@@ -58,11 +61,10 @@ enum Motion {
 // MARK: Colours
 
 extension Color {
-    /// Spotify green (#1DB954), deepened so white text reads on it: a little in dark mode,
-    /// more in light. The same contrast as Audio Priority's blue.
+    /// The green badge and check name the active route, even on dark glass.
     static let spotifyGreen = dynamic(light: 0x17964A, dark: 0x1AA34A)
-    /// The fill of "the app that played last" while it has the keys.
-    static let graphite = dynamic(light: 0x6E6E73, dark: 0x636366)
+    /// The badge for the macOS default route.
+    static let graphite = dynamic(light: 0x5F646E, dark: 0x878D99)
 
     private static func dynamic(light: Int, dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -84,9 +86,11 @@ private struct SetupSection: View {
     var body: some View {
         let needsSpotify = model.isSpotifyInstalled && model.automation != .granted
         let missing = (model.isAccessibilityGranted ? 0 : 1) + (needsSpotify ? 1 : 0)
-        VStack(alignment: .leading, spacing: 1) {
-            SectionHeader(title: "Finish setup", hint: missing == 0 ? "All set" : "\(missing) to allow")
-            PanelRow(glyph: .symbol("keyboard"), title: "Accessibility", detail: "To catch the media keys") {
+        VStack(alignment: .leading, spacing: PanelMetrics.rowGap) {
+            SectionHeader(title: "Finish setup") {
+                Text(missing == 0 ? "All set" : missing == 1 ? "1 permission left" : "2 permissions left")
+            }
+            PanelRow(glyph: .symbol("keyboard"), title: "Accessibility", detail: "Listen for media keys") {
                 if model.isAccessibilityGranted {
                     Allowed(name: "Accessibility")
                 } else {
@@ -101,7 +105,7 @@ private struct SetupSection: View {
             if model.isSpotifyInstalled {
                 PanelRow(
                     glyph: .spotify, title: "Spotify",
-                    detail: model.automationRequestFailed ? "Couldn’t reach Spotify. Open it, then try again" : "To play, pause and skip"
+                    detail: model.automationRequestFailed ? "Open Spotify, then try again." : "Play, pause and skip"
                 ) {
                     if model.automation == .granted {
                         Allowed(name: "Spotify")
@@ -123,7 +127,7 @@ private struct SetupSection: View {
                 }
             }
             if model.hasRequestedAccessibility, !model.isAccessibilityGranted {
-                Note(text: "Turn on MediaKeys for Spotify in System Settings. If it’s already on, select it, click −, then click + and add it from Applications.")
+                PanelNote(text: "Turn on MediaKeys for Spotify in Accessibility. If it’s already on, remove it with −, then use + to add it again from Applications.", symbol: "info.circle")
                     .padding(.top, 5)
             }
         }
@@ -140,35 +144,42 @@ private struct RouteSection: View {
     let model: AppModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            SectionHeader(title: "Media keys go to", hint: "play · next · previous")
+        VStack(alignment: .leading, spacing: PanelMetrics.rowGap) {
+            SectionHeader(title: "Media keys go to") {
+                HStack(spacing: 9) {
+                    Image(systemName: "backward.end.fill")
+                    Image(systemName: "playpause.fill")
+                    Image(systemName: "forward.end.fill")
+                }
+                .font(.system(size: 10, weight: .medium))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Previous, play or pause, next")
+                .help("Previous, Play/Pause and Next")
+            }
             PanelRow(
-                glyph: .spotify, title: "Spotify", detail: spotifyDetail,
+                glyph: .spotify, title: "Spotify", detail: model.spotifyDetail,
                 isCurrent: model.status == .active, isDimmed: !model.canChooseSpotify,
                 // An unavailable row already says why in its second line.
                 help: model.canChooseSpotify ? "Send play, next and previous to Spotify" : nil,
                 action: model.canChooseSpotify ? { model.isEnabled = true } : nil
             ) {
                 if !model.isSpotifyInstalled {
-                    Button("Get Spotify") { NSWorkspace.shared.open(URL(string: "https://www.spotify.com/download")!) }
-                        .buttonStyle(PillButtonStyle())
+                    Button("Get Spotify") {
+                        if let url = URL(string: "https://www.spotify.com/download") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    .buttonStyle(PillButtonStyle())
+                    .help("Open the Spotify download page")
                 }
             }
             PanelRow(
-                glyph: .symbol("macwindow"), title: "The app that played last", detail: "The macOS default",
+                glyph: .symbol("macwindow"), title: "The app that played last", detail: "macOS default",
                 isCurrent: !model.isEnabled, fill: .graphite,
                 help: "Leave the keys to macOS",
                 action: { model.isEnabled = false }
             ) { EmptyView() }
         }
-    }
-
-    private var spotifyDetail: String {
-        if !model.isSpotifyInstalled { return "Not installed" }
-        if model.needsPermission { return "Finish setup to use" }
-        // Everything is allowed but macOS would not start the tap; the model retries every second.
-        if model.isEnabled, !model.isTapRunning { return "Can’t catch the keys. Trying again…" }
-        return model.isSpotifyRunning ? "Open" : "Opens when you press play"
     }
 }
 
@@ -196,7 +207,6 @@ private struct PanelRow<Trailing: View>: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        let dim: Double = isDimmed ? 0.42 : 1
         let row = HStack(spacing: 8) {
             Group {
                 switch glyph {
@@ -204,45 +214,35 @@ private struct PanelRow<Trailing: View>: View {
                 case .symbol(let name): Image(systemName: name).font(.system(size: 10, weight: .semibold))
                 }
             }
-            .foregroundStyle(isCurrent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .frame(width: 26, height: 26)
-            .background(Circle().fill(isCurrent ? AnyShapeStyle(.white.opacity(0.24)) : AnyShapeStyle(.primary.opacity(0.075))))
-            .opacity(dim)
-            .accessibilityHidden(true)
+            .panelBadge(isCurrent ? fill : nil)
+            .opacity(isDimmed ? 0.6 : 1)
 
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.system(size: 13, weight: isCurrent ? .semibold : .medium))
+                    .foregroundStyle(.primary.opacity(isDimmed ? 0.67 : 1))
                     .lineLimit(1)
                 Text(detail)
                     .font(.system(size: 11))
-                    .foregroundStyle(isCurrent ? AnyShapeStyle(.white.opacity(0.8)) : AnyShapeStyle(.secondary))
-                    .lineLimit(1)
+                    .foregroundStyle(.primary.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .foregroundStyle(isCurrent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .opacity(dim)
+            .padding(.vertical, 4)
             // Read as one thing, apart from any button beside it. A row that can be
             // chosen replaces this with its own label and value below.
             .accessibilityElement(children: .combine)
             .accessibilityLabel(isDimmed ? "\(title), unavailable, \(detail)" : "\(title), \(detail)")
 
             Spacer(minLength: 2)
+            if isCurrent {
+                SelectionMark(tint: fill)
+            }
             trailing
         }
-        // The right edge lines up with the headings, rules and switch.
         .padding(.leading, 8)
-        .padding(.trailing, 10)
-        .frame(height: 38)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isCurrent ? AnyShapeStyle(fill) : AnyShapeStyle(.primary.opacity(action != nil && (isHovering || isFocused) ? 0.055 : 0)))
-        )
-        // A filled row cannot show the hover fill, so keyboard focus draws a white edge on it.
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(.white.opacity(isCurrent && isFocused ? 0.6 : 0), lineWidth: 1.5)
-        )
-        .contentShape(Rectangle())
+        .padding(.trailing, PanelMetrics.inset)
+        .panelRow(selection: isCurrent ? fill : nil, hovered: action != nil && isHovering, focused: isFocused)
+        .animation(Motion.glide, value: isCurrent)
         .help(help ?? "")
 
         if let action {
@@ -255,14 +255,13 @@ private struct PanelRow<Trailing: View>: View {
                 }
                 .focusable()
                 .focused($isFocused)
-                // No system focus ring: a focused row takes the hover fill, or the white edge when filled.
                 .focusEffectDisabled()
                 .onKeyPress(keys: [.return, .space]) { _ in
                     action()
                     return .handled
                 }
-                // The name, then its second line as the value, so "Open" is still read once
-                // the row is in use; the selected trait says which row that is.
+                // The name, then its second line as the value, so "Running" is still read once
+                // the row is in use. The selected trait says which row that is.
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(title)
                 .accessibilityValue(detail)
@@ -282,65 +281,6 @@ private struct Allowed: View {
             .font(.system(size: 14))
             .foregroundStyle(Color.spotifyGreen)
             .accessibilityLabel("\(name) allowed")
-    }
-}
-
-private struct PillButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(.background.opacity(configuration.isPressed ? 0.6 : 1)).shadow(color: .black.opacity(0.14), radius: 0.75, y: 0.5))
-            .overlay(Capsule().strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
-    }
-}
-
-// MARK: Small pieces
-
-private struct SectionHeader: View {
-    let title: String
-    let hint: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(hint)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.tertiary)
-        }
-        .padding(.horizontal, 10)
-        .padding(.top, 2)
-        .padding(.bottom, 3)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-}
-
-private struct Rule: View {
-    var body: some View {
-        Divider()
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-    }
-}
-
-private struct Note: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.system(size: 11.5))
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.primary.opacity(0.075)))
     }
 }
 
@@ -364,68 +304,5 @@ private struct LoginItemRow: View {
                 .font(.system(size: 11))
             }
         }
-    }
-}
-
-private struct SwitchRow: View {
-    let title: String
-    @Binding var isOn: Bool
-    @Environment(\.drawsSwitchesForPictures) private var drawsSwitch
-
-    var body: some View {
-        let toggle = Toggle(isOn: $isOn) {
-            Text(title).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        if drawsSwitch {
-            toggle.toggleStyle(DrawnSwitchStyle())
-        } else {
-            toggle.toggleStyle(.switch).controlSize(.mini)
-        }
-    }
-}
-
-extension EnvironmentValues {
-    /// True in the README's off-screen pictures, where the system switch
-    /// draws grey because its window is not the key window.
-    @Entry var drawsSwitchesForPictures = false
-}
-
-/// A stand-in for the system's mini switch as it looks in the open panel.
-private struct DrawnSwitchStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack {
-            configuration.label
-            Capsule()
-                // System blue, not the accent colour, so the picture is the same on every Mac.
-                .fill(configuration.isOn ? AnyShapeStyle(Color(nsColor: .systemBlue)) : AnyShapeStyle(.primary.opacity(0.16)))
-                .frame(width: 36, height: 17)
-                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                    Capsule()
-                        .fill(.white)
-                        .frame(width: 22, height: 13)
-                        .shadow(color: .black.opacity(0.15), radius: 1, y: 0.5)
-                        .padding(2)
-                }
-        }
-    }
-}
-
-private struct Footer: View {
-    @State private var isHoveringQuit = false
-
-    var body: some View {
-        HStack(spacing: 0) {
-            Text("MediaKeys \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("Quit") { NSApp.terminate(nil) }
-                .buttonStyle(.plain)
-                .foregroundStyle(isHoveringQuit ? .primary : .secondary)
-                .onHover { isHoveringQuit = $0 }
-                .help("Quit MediaKeys for Spotify (⌘Q)")
-        }
-        .font(.system(size: 11.5))
-        .padding(.horizontal, 10)
-        .padding(.bottom, 2)
     }
 }

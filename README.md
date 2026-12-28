@@ -19,7 +19,7 @@ On a Mac, the play key goes to whichever app last played sound. Press it and you
 MediaKeys for Spotify fixes that. It sits in your menu bar and sends play/pause, next and previous straight to Spotify, whatever app you're in.
 
 <p align="center">
-  <img src="docs/panel.png" width="840" alt="The MediaKeys for Spotify panel open below its note in the menu bar, three times: Spotify chosen and filled green, the first launch with two permissions to allow and neither row filled yet, and the keys given back to the app that played last, in dark mode">
+  <img src="docs/panel.png" width="840" alt="The MediaKeys for Spotify panel open below its note in the menu bar, three times: Spotify checked in green, the first launch with two permissions to allow and neither row checked yet, and the keys given back to the app that played last, in dark mode">
 </p>
 
 - **Set it and forget it.** Allow two permissions once and it just works, every time you log in.
@@ -53,8 +53,8 @@ The panel stays open while you do this. Once both are allowed, the two rows say 
 
 MediaKeys has no Dock icon; it lives in your menu bar as ♫. Click it to open the panel, and click it again to close it.
 
-- **Media keys go to**: the filled row has the keys. Click **Spotify** to send them there, or **The app that played last** to give them back to macOS for a while.
-- **Spotify's second line** says whether it's open. If it's closed, pressing play opens it. If Spotify isn't installed or setup isn't finished, the row is dimmed, says why and can't be chosen; neither row is filled until Spotify can take the keys.
+- **Media keys go to**: the checked row has the keys. Click **Spotify** to send them there, or **The app that played last** to give them back to macOS for a while.
+- **Spotify's second line** says whether it's open. If Spotify has the keys and is closed, pressing Play opens it. If Spotify isn't installed or setup isn't finished, the row is dimmed, says why and can't be chosen; a checkmark appears only when a route is in use.
 - **Finish setup** shows at the top only while a permission is missing.
 - **Open at Login**: on by default. If macOS needs your approval first, the panel says so and links to Login Items.
 - **Quit**, next to the version.
@@ -69,7 +69,7 @@ The icon looks like <img src="docs/icon-on.png" height="20" alt="the bright note
 No. It only listens to the special keys, like play and volume, never letters or numbers, and it acts only on play/pause, next and previous. macOS lists this under Accessibility, which is why it asks for that permission.
 
 **My media keys go to other apps instead of Spotify.**
-Click the menu bar icon. Make sure **Spotify** is the filled row, and if you see **Finish setup**, allow what's missing. If Accessibility already looks allowed but keys still don't reach Spotify, open **System Settings → Privacy & Security → Accessibility**, select MediaKeys for Spotify, click **−**, then click **+** and add it again from Applications. This can happen after an update.
+Click the menu bar icon. Make sure **Spotify** is checked, and if you see **Finish setup**, allow what's missing. If Accessibility already looks allowed but keys still don't reach Spotify, open **System Settings → Privacy & Security → Accessibility**, select MediaKeys for Spotify, click **−**, then click **+** and add it again from Applications. This can happen after an update.
 
 **Does it work with Spotify in a web browser?**
 No. It controls the [Spotify desktop app](https://www.spotify.com/download).
