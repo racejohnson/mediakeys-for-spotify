@@ -205,6 +205,15 @@ final class FloatingPanel: NSPanel {
     override var canBecomeKey: Bool { allowsKeyboardFocus }
     override var canBecomeMain: Bool { false }
 
+    @discardableResult
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let accepted = super.makeFirstResponder(responder)
+        if accepted, let view = responder as? NSView {
+            (view.enclosingScrollView as? PanelViewport)?.revealFocus(view)
+        }
+        return accepted
+    }
+
     override func sendEvent(_ event: NSEvent) {
         if !allowsKeyboardFocus, Self.requestsFocus(event.type) {
             allowsKeyboardFocus = true
