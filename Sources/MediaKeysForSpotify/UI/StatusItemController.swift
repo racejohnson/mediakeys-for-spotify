@@ -7,6 +7,7 @@ final class StatusItemController: NSObject {
     private let model: AppModel
     private let panel: PanelController
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private var initialSetup: Task<Void, Never>?
 
     init(model: AppModel, panel: PanelController) {
         self.model = model
@@ -30,15 +31,18 @@ final class StatusItemController: NSObject {
     /// Wait for the menu bar only on first launch. A deliberate reopen
     /// should be immediate even if the icon is hidden.
     func showPanel(takingFocus: Bool) {
+        initialSetup?.cancel()
         if takingFocus {
             panel.show(below: statusItem.button)
             return
         }
-        Task { [weak self] in
+        initialSetup = Task { [weak self] in
             guard let self else { return }
-            for _ in 0..<20 where PanelAnchor.menuBar(statusItem.button) == nil {
-                try? await Task.sleep(for: .milliseconds(100))
+            for _ in 0..<20 {
+                if PanelAnchor.menuBar(statusItem.button) != nil { break }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             }
+            guard !Task.isCancelled, model.needsPermission, !panel.isVisible else { return }
             if PanelAnchor.menuBar(statusItem.button) == nil {
                 Logger.app.notice("The status item is not in the menu bar; showing the panel at the top right")
             }
@@ -71,6 +75,8 @@ final class StatusItemController: NSObject {
     }
 
     @objc private func clicked(_ sender: NSStatusBarButton) {
+        // A delayed first-launch task must not reopen a panel the user dismissed.
+        initialSetup?.cancel()
         panel.toggle(below: sender)
     }
 }

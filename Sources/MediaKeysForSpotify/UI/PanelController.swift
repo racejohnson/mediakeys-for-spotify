@@ -55,6 +55,7 @@ final class PanelController {
     func show(below button: NSStatusBarButton?, takingFocus: Bool = true) {
         if isVisible {
             if takingFocus {
+                panel.allowsKeyboardFocus = true
                 panel.orderFrontRegardless()
                 panel.makeKey()
             }
@@ -71,6 +72,7 @@ final class PanelController {
 
         let fade = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         panel.alphaValue = fade ? 0 : 1
+        panel.allowsKeyboardFocus = takingFocus
         panel.orderFrontRegardless()
         if takingFocus {
             panel.makeKey()
@@ -178,7 +180,7 @@ final class PanelController {
 
 /// A borderless panel that takes key focus (for Esc, ⌘Q and Tab)
 /// without activating the app.
-private final class FloatingPanel: NSPanel {
+final class FloatingPanel: NSPanel {
     var onCancel: (() -> Void)?
 
     init() {
@@ -197,8 +199,23 @@ private final class FloatingPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
     }
 
-    override var canBecomeKey: Bool { true }
+    // AppKit can make the first window key during launch, even without a call
+    // to makeKey(). Keep automatic setup passive until a deliberate click.
+    var allowsKeyboardFocus = false
+    override var canBecomeKey: Bool { allowsKeyboardFocus }
     override var canBecomeMain: Bool { false }
+
+    override func sendEvent(_ event: NSEvent) {
+        if !allowsKeyboardFocus, Self.requestsFocus(event.type) {
+            allowsKeyboardFocus = true
+            makeKey()
+        }
+        super.sendEvent(event)
+    }
+
+    static func requestsFocus(_ type: NSEvent.EventType) -> Bool {
+        type == .leftMouseDown || type == .rightMouseDown
+    }
 
     override func cancelOperation(_ sender: Any?) {
         onCancel?()

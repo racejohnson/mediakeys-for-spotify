@@ -8,6 +8,20 @@ struct PanelViewportTests {
     private let visible = NSRect(x: -1280, y: 40, width: 1280, height: 640)
     private let anchor = NSRect(x: -412, y: 680, width: 24, height: 24)
 
+    @Test func initialSetupWaitsForIntentBeforeTakingTheKeyboard() {
+        let panel = FloatingPanel()
+        #expect(!panel.canBecomeKey)
+        #expect(!FloatingPanel.requestsFocus(.mouseEntered))
+        #expect(!FloatingPanel.requestsFocus(.mouseMoved))
+        #expect(!FloatingPanel.requestsFocus(.scrollWheel))
+        #expect(!FloatingPanel.requestsFocus(.keyDown))
+        #expect(FloatingPanel.requestsFocus(.leftMouseDown))
+        #expect(FloatingPanel.requestsFocus(.rightMouseDown))
+        panel.allowsKeyboardFocus = true
+        #expect(panel.canBecomeKey)
+        #expect(!panel.canBecomeMain)
+    }
+
     @Test func reopensAtTheCornerWhenTheItemHasNoPlace() {
         let screen = NSRect(x: -1280, y: 0, width: 1280, height: 704)
         #expect(PanelAnchor.inMenuBar(anchor, on: screen, above: visible))
