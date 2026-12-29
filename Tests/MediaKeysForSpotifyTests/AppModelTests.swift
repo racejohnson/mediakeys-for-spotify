@@ -140,6 +140,24 @@ struct AppModelTests {
         #expect([initial, recovery, ready].allSatisfy { $0.width == PanelMetrics.width })
     }
 
+    @Test func shortcutsRespectPermissionsAndNeverToggleTheCurrentRoute() async {
+        let harness = Harness()
+        let model = harness.makeModel()
+        #expect(model.chooseShortcut(2))
+        #expect(!model.isEnabled)
+        #expect(!model.chooseShortcut(1))
+        #expect(!model.isEnabled)
+        harness.grantAll()
+        await model.refresh()
+        #expect(model.chooseShortcut(1))
+        #expect(model.chooseShortcut(1))
+        #expect(!model.chooseShortcut(3))
+        #expect(model.isEnabled && harness.tap.isRunning)
+        #expect(model.chooseShortcut(2))
+        #expect(!model.isEnabled && !harness.tap.isRunning)
+        #expect(harness.spotify.launches == 0)
+    }
+
     @Test func enabledByDefaultAndPersisted() {
         let harness = Harness()
         let model = harness.makeModel()

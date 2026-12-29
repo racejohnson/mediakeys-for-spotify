@@ -63,7 +63,7 @@ enum ReadmePictures {
         await model.refresh()
 
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        let view = PanelView(model: model)
+        let view = PanelView(model: model, shortcuts: PanelShortcuts(pinned: dark))
             .background(Color(nsColor: backdrop(dark: dark)))
             .environment(\.colorScheme, dark ? .dark : .light)
             // System switches draw grey in a window that is not on screen.

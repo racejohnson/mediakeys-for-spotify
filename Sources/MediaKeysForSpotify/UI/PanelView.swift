@@ -9,6 +9,8 @@ struct PanelView: View {
     /// so the setup rows stay long enough to show "All set" and both ticks.
     @State private var setupLingers = false
 
+    var shortcuts = PanelShortcuts()
+
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             if model.needsPermission || setupLingers {
@@ -34,6 +36,9 @@ struct PanelView: View {
         // The panel takes key focus without activating the app; without this its
         // controls would draw in the inactive (grey) style.
         .environment(\.controlActiveState, .key)
+        .environment(shortcuts)
+        // A nonactivating window must accept the first click on a row or switch.
+        .allowsWindowActivationEvents(true)
         .onChange(of: model.needsPermission) { _, needsPermission in
             setupLingers = !needsPermission && model.isPanelVisible && model.isSpotifyInstalled
         }
@@ -158,7 +163,7 @@ private struct RouteSection: View {
             }
             PanelRow(
                 glyph: .spotify, title: "Spotify", detail: model.spotifyDetail,
-                isCurrent: model.status == .active, isDimmed: !model.canChooseSpotify,
+                isCurrent: model.status == .active, isDimmed: !model.canChooseSpotify, shortcut: 1,
                 // An unavailable row already says why in its second line.
                 help: model.canChooseSpotify ? "Send play, next and previous to Spotify" : nil,
                 action: model.canChooseSpotify ? { model.isEnabled = true } : nil
@@ -175,7 +180,7 @@ private struct RouteSection: View {
             }
             PanelRow(
                 glyph: .symbol("macwindow"), title: "The app that played last", detail: "macOS default",
-                isCurrent: !model.isEnabled, fill: .graphite,
+                isCurrent: !model.isEnabled, fill: .graphite, shortcut: 2,
                 help: "Leave the keys to macOS",
                 action: { model.isEnabled = false }
             ) { EmptyView() }
@@ -199,9 +204,11 @@ private struct PanelRow<Trailing: View>: View {
     var isCurrent = false
     var fill: Color = .spotifyGreen
     var isDimmed = false
+    var shortcut: Int?
     var help: String?
     var action: (() -> Void)?
     @ViewBuilder var trailing: Trailing
+    @Environment(PanelShortcuts.self) private var shortcuts
 
     @State private var isHovering = false
     @FocusState private var isFocused: Bool
@@ -234,7 +241,9 @@ private struct PanelRow<Trailing: View>: View {
             .accessibilityLabel(isDimmed ? "\(title), unavailable, \(detail)" : "\(title), \(detail)")
 
             Spacer(minLength: 2)
-            if isCurrent {
+            if shortcuts.isShowing, action != nil, let shortcut {
+                PanelKeycap(key: String(shortcut)).frame(width: 16)
+            } else if isCurrent {
                 SelectionMark(tint: fill)
             }
             trailing

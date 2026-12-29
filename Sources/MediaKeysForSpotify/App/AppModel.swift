@@ -149,6 +149,15 @@ final class AppModel {
         reconcile()
     }
 
+    func chooseShortcut(_ number: Int) -> Bool {
+        switch number {
+        case 1 where canChooseSpotify: isEnabled = true
+        case 2: isEnabled = false
+        default: return false
+        }
+        return true
+    }
+
     func requestAccessibility() {
         if hasRequestedAccessibility {
             openSettings(.accessibility)

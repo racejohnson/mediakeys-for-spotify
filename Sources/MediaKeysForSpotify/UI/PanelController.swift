@@ -23,7 +23,7 @@ final class PanelController {
 
     init(model: AppModel) {
         self.model = model
-        content = NSHostingView(rootView: MeasuredPanel(content: PanelView(model: model)))
+        content = NSHostingView(rootView: MeasuredPanel(content: PanelView(model: model, shortcuts: panel.shortcuts)))
         content.sizingOptions = [.intrinsicContentSize]
 
         let glass = NSGlassEffectView()
@@ -34,6 +34,7 @@ final class PanelController {
 
         content.rootView.onResize = { [weak self] in self?.fit() }
         panel.onCancel = { [weak self] in self?.close() }
+        panel.onNumber = { [weak model] number in model?.chooseShortcut(number) ?? false }
     }
 
     var isVisible: Bool { panel.isVisible }
@@ -95,6 +96,7 @@ final class PanelController {
         guard panel.isVisible else { return }
         stopMonitoring()
         panel.orderOut(nil)
+        panel.shortcuts.reset()
         screen = nil
         button = nil
         closedAt = ProcessInfo.processInfo.systemUptime
@@ -181,6 +183,8 @@ final class PanelController {
 /// A borderless panel that takes key focus (for Esc, ⌘Q and Tab)
 /// without activating the app.
 final class FloatingPanel: NSPanel {
+    let shortcuts = PanelShortcuts()
+    var onNumber: ((Int) -> Bool)?
     var onCancel: (() -> Void)?
 
     init() {
@@ -214,7 +218,26 @@ final class FloatingPanel: NSPanel {
         return accepted
     }
 
+    override func becomeKey() {
+        super.becomeKey()
+        shortcuts.commandDown = PanelCommand.matches(NSEvent.modifierFlags)
+    }
+
+    override func resignKey() {
+        super.resignKey()
+        shortcuts.commandDown = false
+    }
+
+    // A nonactivating panel can receive its own key events while AppKit
+    // still reports no key window. Never accept another window’s shortcut.
+    private func owns(_ event: NSEvent) -> Bool {
+        isVisible && canBecomeKey && (event.window === self || (event.window == nil && isKeyWindow))
+    }
+
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .flagsChanged, owns(event) {
+            shortcuts.commandDown = PanelCommand.matches(event.modifierFlags)
+        }
         if !allowsKeyboardFocus, Self.requestsFocus(event.type) {
             allowsKeyboardFocus = true
             makeKey()
@@ -231,11 +254,20 @@ final class FloatingPanel: NSPanel {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        // Caps Lock is a modifier flag too, and must not stop ⌘Q.
-        if event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
-           event.charactersIgnoringModifiers?.lowercased() == "q" {
-            NSApp.terminate(nil)
-            return true
+        if event.type == .keyDown, owns(event),
+           let command = PanelCommand(characters: event.charactersIgnoringModifiers, flags: event.modifierFlags) {
+            // A held number must not act on a newly arrived device or file.
+            if event.isARepeat { return true }
+            switch command {
+            case .choose(let number):
+                if onNumber?(number) == true { return true }
+            case .close:
+                onCancel?()
+                return true
+            case .quit:
+                NSApp.terminate(nil)
+                return true
+            }
         }
         return super.performKeyEquivalent(with: event)
     }

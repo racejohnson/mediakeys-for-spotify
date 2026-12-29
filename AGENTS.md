@@ -38,6 +38,7 @@ Sources/MediaKeysForSpotify/
     ├── PanelController.swift        # The glass panel under the status item (from DayNight); closes on outside clicks, except during setup
     ├── PanelStyle.swift            # Panel dimensions, badges, selection, controls and footer
     ├── PanelViewport.swift         # Screen placement and scrolling for tall panels
+    ├── PanelShortcuts.swift  # Panel-only Command shortcuts and the keyboard button
     ├── PanelView.swift              # SwiftUI panel: setup rows, "Media keys go to" rows, open-at-login switch, footer
     ├── SpotifyLogo.swift            # Spotify's mark as a Shape, for the panel's Spotify rows only
     └── StatusItemController.swift   # NSStatusItem; a click toggles the panel; re-renders via withObservationTracking

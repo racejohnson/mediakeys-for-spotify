@@ -19,7 +19,7 @@ On a Mac, the play key goes to whichever app last played sound. Press it and you
 MediaKeys for Spotify fixes that. It sits in your menu bar and sends play/pause, next and previous straight to Spotify, whatever app you're in.
 
 <p align="center">
-  <img src="docs/panel.png" width="840" alt="The MediaKeys for Spotify panel open below its note in the menu bar, three times: Spotify checked in green, the first launch with two permissions to allow and neither row checked yet, and the keys given back to the app that played last, in dark mode">
+  <img src="docs/panel.png" width="840" alt="The MediaKeys for Spotify panel open below its note in the menu bar, three times: Spotify checked in green, the first launch with two permissions to allow and neither row checked yet, and the keys given back to the app that played last, in dark mode with shortcuts visible">
 </p>
 
 - **Set it and forget it.** Allow two permissions once and it just works, every time you log in.
@@ -59,7 +59,9 @@ MediaKeys has no Dock icon; it lives in your menu bar as ♫. Click it to open t
 - **Open at Login**: on by default. If macOS needs your approval first, the panel says so and links to Login Items.
 - **Quit**, next to the version.
 
-From the keyboard: Tab moves between the rows, Return chooses one, and Esc closes the panel.
+With the panel open, hold **⌘** or click the keyboard icon to see shortcuts. **⌘1** sends the keys to Spotify once setup is complete. **⌘2** gives them back to macOS.
+
+Tab moves between the rows, Return chooses one, and Esc or **⌘W** closes the panel.
 
 The icon looks like <img src="docs/icon-on.png" height="20" alt="the bright note icon"> while Spotify has the keys, dims to <img src="docs/icon-off.png" height="20" alt="the dimmed note icon"> while the keys are with the app that played last, and shows a small dot <img src="docs/icon-setup.png" height="20" alt="the note icon with a small dot at its lower right"> when Spotify can't take the keys yet: a permission is missing or Spotify isn't installed.
 
