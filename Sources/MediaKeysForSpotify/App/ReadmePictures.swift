@@ -215,6 +215,7 @@ private final class DemoSpotify: SpotifyControlling {
 
     func automationStatus(askingIfNeeded: Bool) async -> AutomationStatus? { status }
     func launchInBackground() async -> Bool { false }
+    func handle(_ key: MediaKey, launchIfClosed: Bool) -> Task<Void, Never> { Task {} }
 }
 
 private struct DemoAccessibility: AccessibilityChecking {

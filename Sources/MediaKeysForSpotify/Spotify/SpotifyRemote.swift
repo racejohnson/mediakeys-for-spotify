@@ -48,6 +48,8 @@ protocol SpotifyControlling: AnyObject {
     func automationStatus(askingIfNeeded: Bool) async -> AutomationStatus?
     /// Opens Spotify without bringing it forward and waits until it has finished launching.
     func launchInBackground() async -> Bool
+    /// The panel and the hardware keys share the same ordered command queue.
+    @discardableResult func handle(_ key: MediaKey, launchIfClosed: Bool) -> Task<Void, Never>
 }
 
 /// Sends media key presses to Spotify, opening it first when it is closed.
@@ -79,7 +81,7 @@ final class SpotifyRemote: SpotifyControlling {
 
     /// Returns at once; the returned task finishes when the command has been sent (or given up on).
     @discardableResult
-    func handle(_ key: MediaKey) -> Task<Void, Never> {
+    func handle(_ key: MediaKey, launchIfClosed: Bool = true) -> Task<Void, Never> {
         if isRunning {
             // Chain sends so quick presses reach Spotify in order.
             let previous = lastSend
@@ -92,7 +94,7 @@ final class SpotifyRemote: SpotifyControlling {
         }
 
         // One launch at a time; presses while Spotify opens are dropped.
-        guard !isLaunching else { return Task {} }
+        guard launchIfClosed, !isLaunching else { return Task {} }
         isLaunching = true
         return Task {
             defer { isLaunching = false }

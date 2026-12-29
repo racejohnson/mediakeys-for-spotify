@@ -52,6 +52,17 @@ struct SpotifyRemoteTests {
         #expect(spotify.launches == 0)
     }
 
+    @Test func aPanelSkipCannotLaunchAnAppThatJustQuit() async {
+        let spotify = FakeSpotify()
+        let remote = spotify.makeRemote()
+        await remote.handle(.next, launchIfClosed: false).value
+        #expect(spotify.launches == 0)
+        #expect(spotify.sent.isEmpty)
+        spotify.isRunning = true
+        await remote.handle(.previous, launchIfClosed: false).value
+        #expect(spotify.sent == [.previous])
+    }
+
     @Test func keepsOrderOfQuickPresses() async {
         let spotify = FakeSpotify()
         spotify.isRunning = true

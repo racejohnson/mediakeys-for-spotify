@@ -57,8 +57,14 @@ final class AppModel {
     /// The last Allow… for Spotify got no answer: Spotify did not open, or macOS could not say.
     private(set) var automationRequestFailed = false
 
+    private(set) var highlightedKey: MediaKey?
+    @ObservationIgnored private var highlightTask: Task<Void, Never>?
+
     var isPanelVisible = false {
-        didSet { updatePolling() }
+        didSet {
+            if !isPanelVisible { clearHighlight() }
+            updatePolling()
+        }
     }
 
     /// A permission is missing that the panel can ask for. Installing Spotify is up to the person.
@@ -147,6 +153,37 @@ final class AppModel {
             automation = answer
         }
         reconcile()
+    }
+
+    /// Only Play can launch a closed Spotify from the panel. A skip must
+    /// never start a session, even if Spotify quit since the last refresh.
+    func canSend(_ key: MediaKey) -> Bool {
+        status == .active && (key == .playPause || isSpotifyRunning)
+    }
+
+    func sendFromPanel(_ key: MediaKey) {
+        guard canSend(key) else { return }
+        spotify.handle(key, launchIfClosed: key == .playPause)
+        highlight(key)
+    }
+
+    /// A brief echo of the press, including a press on the physical keyboard.
+    /// No work for a closed panel and no old highlight on the next visit.
+    func highlight(_ key: MediaKey) {
+        guard isPanelVisible, status == .active else { return }
+        highlightTask?.cancel()
+        highlightedKey = key
+        highlightTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(180))
+            guard !Task.isCancelled else { return }
+            self?.highlightedKey = nil
+        }
+    }
+
+    private func clearHighlight() {
+        highlightTask?.cancel()
+        highlightTask = nil
+        highlightedKey = nil
     }
 
     func chooseShortcut(_ number: Int) -> Bool {
@@ -245,6 +282,7 @@ final class AppModel {
             tap.stop()
         }
         isTapRunning = tap.isRunning
+        if status != .active, highlightedKey != nil { clearHighlight() }
         updatePolling()
     }
 

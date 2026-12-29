@@ -52,7 +52,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let spotify = SpotifyRemote()
-        let tap = MediaKeyTap { spotify.handle($0) }
+        let tap = MediaKeyTap { [weak self] key in
+            spotify.handle(key)
+            self?.model?.highlight(key)
+        }
         model = AppModel(tap: tap, spotify: spotify)
         spotify.onDenied = { [model] in model?.automationWasDenied() }
         statusItem = StatusItemController(model: model, panel: PanelController(model: model))

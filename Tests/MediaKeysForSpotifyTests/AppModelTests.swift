@@ -22,6 +22,12 @@ private final class FakeSpotify: SpotifyControlling {
     var statusWhenAsked: AutomationStatus?
     var launchSucceeds = true
     private(set) var launches = 0
+    private(set) var keys: [MediaKey] = []
+
+    func handle(_ key: MediaKey, launchIfClosed: Bool) -> Task<Void, Never> {
+        if launchIfClosed || isRunning { keys.append(key) }
+        return Task {}
+    }
 
     func automationStatus(askingIfNeeded: Bool) async -> AutomationStatus? {
         askingIfNeeded ? statusWhenAsked : status
@@ -156,6 +162,77 @@ struct AppModelTests {
         #expect(model.chooseShortcut(2))
         #expect(!model.isEnabled && !harness.tap.isRunning)
         #expect(harness.spotify.launches == 0)
+    }
+
+    @Test func playbackControlsFollowTheLiveRouteAndNeverLaunchForASkip() async {
+        let harness = Harness()
+        let model = harness.makeModel()
+        model.sendFromPanel(.playPause)
+        #expect(harness.spotify.keys.isEmpty)
+        harness.grantAll()
+        await model.refresh()
+        #expect(model.canSend(.playPause))
+        #expect(!model.canSend(.previous))
+        model.sendFromPanel(.next)
+        model.sendFromPanel(.playPause)
+        #expect(harness.spotify.keys == [.playPause])
+
+        harness.spotify.isRunning = true
+        await model.refresh()
+        model.sendFromPanel(.previous)
+        model.sendFromPanel(.next)
+        harness.spotify.isRunning = false
+        model.sendFromPanel(.next)
+        #expect(harness.spotify.keys == [.playPause, .previous, .next])
+
+        harness.spotify.isRunning = true
+        model.isEnabled = false
+        model.sendFromPanel(.playPause)
+        model.isEnabled = true
+        model.automationWasDenied()
+        model.sendFromPanel(.playPause)
+        #expect(harness.spotify.keys.count == 3)
+    }
+
+    @Test func keyFeedbackIsBriefAndLocalToTheOpenSpotifyPanel() async {
+        let harness = Harness()
+        harness.grantAll()
+        harness.spotify.isRunning = true
+        let model = harness.makeModel()
+        await model.refresh()
+        model.highlight(.next)
+        #expect(model.highlightedKey == nil)
+        model.isPanelVisible = true
+        model.highlight(.previous)
+        #expect(model.highlightedKey == .previous)
+        model.sendFromPanel(.next)
+        #expect(model.highlightedKey == .next)
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(model.highlightedKey == nil)
+        model.highlight(.previous)
+        model.isPanelVisible = false
+        #expect(model.highlightedKey == nil)
+        model.isPanelVisible = true
+        model.highlight(.playPause)
+        model.isEnabled = false
+        #expect(model.highlightedKey == nil)
+        model.isPanelVisible = false
+    }
+
+    @Test func panelKeepsItsHeightWhenRoutingOrShowingHints() async {
+        let harness = Harness()
+        harness.grantAll()
+        let model = harness.makeModel()
+        await model.refresh()
+        var sizes: [CGSize] = []
+        for active in [true, false] {
+            for hints in [true, false] {
+                model.isEnabled = active
+                let panel = PanelView(model: model, shortcuts: PanelShortcuts(pinned: hints))
+                sizes.append(NSHostingView(rootView: panel).fittingSize)
+            }
+        }
+        #expect(sizes.allSatisfy { $0 == sizes.first && $0.width == PanelMetrics.width })
     }
 
     @Test func enabledByDefaultAndPersisted() {

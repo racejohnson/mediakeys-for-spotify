@@ -150,17 +150,22 @@ private struct RouteSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PanelMetrics.rowGap) {
-            SectionHeader(title: "Media keys go to") {
-                HStack(spacing: 9) {
-                    Image(systemName: "backward.end.fill")
-                    Image(systemName: "playpause.fill")
-                    Image(systemName: "forward.end.fill")
+            HStack(spacing: 6) {
+                Text("Media keys go to")
+                    .font(.system(size: 12, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                if model.status == .active {
+                    PlaybackControls(model: model)
+                } else if model.status == .paused, !model.needsPermission {
+                    Text("Play, pause and skip")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.primary.opacity(0.7))
                 }
-                .font(.system(size: 10, weight: .medium))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Previous, play or pause, next")
-                .help("Previous, Play/Pause and Next")
             }
+            .frame(height: 28)
+            .padding(.horizontal, PanelMetrics.inset)
+            .padding(.bottom, 2)
             PanelRow(
                 glyph: .spotify, title: "Spotify", detail: model.spotifyDetail,
                 isCurrent: model.status == .active, isDimmed: !model.canChooseSpotify, shortcut: 1,
@@ -185,6 +190,56 @@ private struct RouteSection: View {
                 action: { model.isEnabled = false }
             ) { EmptyView() }
         }
+    }
+}
+
+/// Controls appear only when Spotify has the keys. They remain individual
+/// buttons for keyboard navigation and VoiceOver, outside the route rows.
+private struct PlaybackControls: View {
+    let model: AppModel
+
+    var body: some View {
+        HStack(spacing: 0) {
+            control(.previous, symbol: "backward.end.fill", label: "Previous track")
+            control(
+                .playPause, symbol: model.isSpotifyRunning ? "playpause.fill" : "play.fill",
+                label: model.isSpotifyRunning ? "Play or pause Spotify" : "Open Spotify and play"
+            )
+            control(.next, symbol: "forward.end.fill", label: "Next track")
+        }
+        .padding(2)
+        .background(.primary.opacity(0.06), in: Capsule())
+        .overlay(Capsule().strokeBorder(.primary.opacity(0.09), lineWidth: 0.5).allowsHitTesting(false))
+    }
+
+    private func control(_ key: MediaKey, symbol: String, label: String) -> some View {
+        Button { model.sendFromPanel(key) } label: {
+            Image(systemName: symbol)
+                .font(.system(size: key == .playPause ? 11 : 10, weight: .semibold))
+                .frame(width: key == .playPause ? 34 : 28, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PlaybackButtonStyle(highlighted: model.highlightedKey == key))
+        .disabled(!model.canSend(key))
+        .accessibilityLabel(label)
+        .help(model.canSend(key) ? label : "Available while Spotify is open")
+    }
+}
+
+private struct PlaybackButtonStyle: ButtonStyle {
+    let highlighted: Bool
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.primary.opacity(enabled ? 0.9 : 0.32))
+            .background {
+                Capsule().fill(.primary.opacity(configuration.isPressed ? 0.16 : hovering && enabled ? 0.09 : 0))
+                Capsule().fill(Color.spotifyGreen.opacity(highlighted ? 0.26 : 0))
+                    .animation(highlighted ? nil : Motion.glide, value: highlighted)
+            }
+            .onHover { hovering = $0 }
     }
 }
 
