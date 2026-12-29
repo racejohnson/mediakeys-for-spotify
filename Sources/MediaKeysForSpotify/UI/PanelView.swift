@@ -297,7 +297,7 @@ private struct PanelRow<Trailing: View>: View {
 
             Spacer(minLength: 2)
             if shortcuts.isShowing, action != nil, let shortcut {
-                PanelKeycap(key: String(shortcut)).frame(width: 16)
+                PanelKeycap(key: String(shortcut), selected: isCurrent).frame(width: 16)
             } else if isCurrent {
                 SelectionMark(tint: fill)
             }
@@ -329,6 +329,7 @@ private struct PanelRow<Trailing: View>: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(title)
                 .accessibilityValue(detail)
+                .panelShortcut(shortcut)
                 .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction { action() }
         } else {
